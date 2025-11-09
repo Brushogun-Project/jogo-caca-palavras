@@ -1,0 +1,492 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Caça Palavras da Princesa Libras</title>
+  <style>
+    :root {
+      --accent: #ffb74d;
+      --found: #66bb6a;
+      --bg: #ffffff;
+      --text: #263238;
+    }
+    html, body {
+      height: 100%;
+      margin: 0;
+      font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      transition: background 0.3s ease, color 0.3s ease;
+      background-size: cover;
+      background-position: center;
+      background-attachment: fixed;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 1000px;
+      background: rgba(255,255,255,0.9);
+      border-radius: 14px;
+      box-shadow: 0 8px 30px rgba(0,0,0,0.25);
+      overflow: hidden;
+      display: grid;
+      grid-template-columns: 1fr 320px;
+      gap: 16px;
+      padding: 18px;
+      position: relative;
+    }
+
+    header {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    h1 { margin: 0; font-size: 20px; color: var(--text); }
+    .subtitle { font-size: 13px; color: #546e7a; }
+
+    .board-wrap {
+      padding: 10px;
+      border-radius: 10px;
+      background: rgba(255,255,255,0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .grid {
+      display: grid;
+      touch-action: none;
+      user-select: none;
+      gap: 4px;
+      padding: 10px;
+    }
+
+    .cell {
+      width: 42px;
+      height: 42px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 6px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      cursor: pointer;
+      background: linear-gradient(180deg, #fff, #f6f6f6);
+      border: 1px solid rgba(0,0,0,0.06);
+      color: var(--text);
+      transition: transform .06s ease;
+    }
+
+    .cell.selected { background: var(--accent); color: #fff; transform: scale(0.98); }
+    .cell.found { background: var(--found); color: #fff; }
+
+    .sidebar { display: flex; flex-direction: column; gap: 12px; }
+
+    .panel {
+      background: rgba(255,255,255,0.85);
+      padding: 12px;
+      border-radius: 10px;
+    }
+
+    .words-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .word-item {
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: #eceff1;
+      color: #37474f;
+      font-weight: 600;
+      font-size: 14px;
+    }
+
+    .word-item.found {
+      background: linear-gradient(90deg, #b2dfdb, #80cbc4);
+      text-decoration: line-through;
+      color: #004d40;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    button {
+      background: var(--accent);
+      border: none;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-weight: 700;
+      cursor: pointer;
+      color: #fff;
+    }
+
+    button.secondary { background: #90a4ae; }
+
+    footer {
+      grid-column: 1 / -1;
+      text-align: center;
+      font-size: 12px;
+      color: #607d8b;
+      margin-top: 10px;
+    }
+
+    /* Tela de fim de jogo */
+    .end-screen {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0,0,0,0.7);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.6s ease, visibility 0.6s ease;
+      z-index: 60;
+    }
+
+    .end-screen.show {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .end-screen img {
+      width: 300px;
+      max-width: 70%;
+      animation: fadeInScale 0.8s ease forwards;
+      display: block;
+    }
+
+    @keyframes fadeInScale {
+      0% { transform: scale(0.7); opacity: 0; }
+      60% { transform: scale(1.05); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    .end-screen button {
+      margin-top: 20px;
+      padding: 12px 18px;
+      font-size: 16px;
+      border-radius: 10px;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      font-weight: bold;
+      cursor: pointer;
+      transition: transform 0.2s ease;
+    }
+
+    .end-screen button:hover {
+      transform: scale(1.05);
+    }
+
+    @media (max-width: 900px) {
+      .app {
+        grid-template-columns: 1fr;
+        gap: 12px;
+        padding: 14px;
+      }
+      .grid .cell {
+        width: 34px;
+        height: 34px;
+        font-size: 16px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div>
+        <h1>Caça Palavras da Princesa Libras</h1>
+        <div class="subtitle">Toque e arraste para selecionar as palavras escondidas.</div>
+      </div>
+      <div style="text-align:right;">
+        <div><strong>Encontradas:</strong> <span id="foundCount">0</span>/<span id="totalWords">0</span></div>
+      </div>
+    </header>
+
+    <section class="board-wrap">
+      <div id="grid" class="grid"></div>
+    </section>
+
+    <aside class="sidebar">
+      <div class="panel">
+        <strong>Palavras</strong>
+        <div id="wordsList" class="words-list"></div>
+      </div>
+      <div class="panel">
+        <div class="controls">
+          <button id="newBtn">Novo jogo</button>
+          <button id="shuffleBtn" class="secondary">Embaralhar</button>
+          <button id="modeBtn" class="secondary">Modo: Imagem</button>
+        </div>
+      </div>
+    </aside>
+
+    <div id="endScreen" class="end-screen" aria-hidden="true">
+      <img id="endImage" src="" alt="FIM DE JOGO" />
+      <button id="restartBtn">NOVO JOGO</button>
+    </div>
+
+    <footer>Desenvolvido por Gabriel Matheus</footer>
+  </div>
+
+  <script>
+    const WORDS = [
+      'PRINCESA','LIBRAS','MEDO','GAIVOTA','BARCO','ARARUAMA','IGUABA',
+      'TRILHA','SABEDORIA','RESPEITO','JIBOIA','TATU','MIRANTE','NATUREZA','DIVERSIDADE','AMIZADE'
+    ];
+    const GRID_SIZE = 14;
+
+    let grid = [];
+    let placements = [];
+    let found = new Set();
+
+    const gridEl = document.getElementById('grid');
+    const wordsListEl = document.getElementById('wordsList');
+    const foundCountEl = document.getElementById('foundCount');
+    const totalWordsEl = document.getElementById('totalWords');
+    const endScreen = document.getElementById('endScreen');
+    const endImage = document.getElementById('endImage');
+    const restartBtn = document.getElementById('restartBtn');
+    const modeBtn = document.getElementById('modeBtn');
+
+    totalWordsEl.textContent = WORDS.length;
+
+    const DIRS = [ [1,0], [0,1], [1,1] ]; // apenas direções positivas
+
+    const randomInt = max => Math.floor(Math.random()*max);
+
+    const makeEmptyGrid = size => new Array(size).fill(null).map(()=>new Array(size).fill(''));
+
+    const canPlace = (word,x,y,dx,dy,g)=>{
+      for(let i=0;i<word.length;i++){
+        const nx=x+dx*i, ny=y+dy*i;
+        if(nx<0||ny<0||nx>=GRID_SIZE||ny>=GRID_SIZE) return false;
+        const c=g[ny][nx]; if(c && c!==word[i]) return false;
+      } return true;
+    };
+
+    const placeWord = (word,g)=>{
+      for(let a=0;a<400;a++){
+        const [dx,dy]=DIRS[randomInt(DIRS.length)];
+        const x=randomInt(GRID_SIZE), y=randomInt(GRID_SIZE);
+        if(canPlace(word,x,y,dx,dy,g)){
+          for(let i=0;i<word.length;i++){
+            g[y+dy*i][x+dx*i]=word[i];
+          }
+          return {word,x,y,dx,dy,length:word.length};
+        }
+      }
+      return null;
+    };
+
+    const fillRandom = g=>{
+      const letters='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+      for(let y=0;y<GRID_SIZE;y++)
+        for(let x=0;x<GRID_SIZE;x++)
+          if(!g[y][x]) g[y][x]=letters[randomInt(letters.length)];
+    };
+
+    function generate(){
+      grid=makeEmptyGrid(GRID_SIZE);
+      placements=[];
+      for(const w of WORDS.sort((a,b)=>b.length-a.length)){
+        const p=placeWord(w,grid);
+        if(p) placements.push(p);
+      }
+      fillRandom(grid);
+      renderGrid();
+      renderWords();
+      found.clear();
+      updateFoundCount();
+      hideEndScreen();
+    }
+
+    function renderGrid(){
+      gridEl.innerHTML='';
+      gridEl.style.gridTemplateColumns=`repeat(${GRID_SIZE}, 42px)`;
+      for(let y=0;y<GRID_SIZE;y++){
+        for(let x=0;x<GRID_SIZE;x++){
+          const cell=document.createElement('div');
+          cell.className='cell';
+          cell.dataset.x=x; cell.dataset.y=y;
+          cell.textContent=grid[y][x];
+          gridEl.appendChild(cell);
+        }
+      }
+    }
+
+    function renderWords(){
+      wordsListEl.innerHTML='';
+      for(const w of WORDS){
+        const item=document.createElement('div');
+        item.className='word-item';
+        item.id='word-'+w;
+        item.textContent=w;
+        wordsListEl.appendChild(item);
+      }
+    }
+
+    function getLineCells(x1,y1,x2,y2){
+      const dx=x2-x1, dy=y2-y1;
+      const steps=Math.max(Math.abs(dx),Math.abs(dy));
+      const stepX=dx===0?0:dx/steps, stepY=dy===0?0:dy/steps;
+      if(!Number.isInteger(stepX)||!Number.isInteger(stepY)) return null;
+      const cells=[];
+      for(let i=0;i<=steps;i++){
+        cells.push({x:x1+stepX*i,y:y1+stepY*i});
+      }
+      return cells;
+    }
+
+    const cellsToWord=cells=>cells.map(c=>grid[c.y][c.x]).join('');
+
+    const markCellsFound=cells=>{
+      cells.forEach(c=>{
+        const el=gridEl.querySelector(`.cell[data-x='${c.x}'][data-y='${c.y}']`);
+        if(el) el.classList.add('found');
+      });
+    };
+
+    const updateFoundCount=()=>{
+      foundCountEl.textContent=found.size;
+      for(const w of WORDS){
+        const el=document.getElementById('word-'+w);
+        if(found.has(w)) el.classList.add('found'); else el.classList.remove('found');
+      }
+      if(found.size===WORDS.length){
+        showEndScreen();
+      }
+    };
+
+    let selecting=false,start=null,currentHighlights=[];
+    const clearTempSelection=()=>{currentHighlights.forEach(e=>e.classList.remove('selected'));currentHighlights=[];};
+    const highlightCells=cells=>{
+      clearTempSelection();
+      cells.forEach(c=>{
+        const el=gridEl.querySelector(`.cell[data-x='${c.x}'][data-y='${c.y}']`);
+        if(el){el.classList.add('selected');currentHighlights.push(el);}
+      });
+    };
+
+    gridEl.addEventListener('pointerdown',ev=>{
+      const t=ev.target.closest('.cell'); if(!t) return;
+      selecting=true; start={x:+t.dataset.x,y:+t.dataset.y};
+      gridEl.setPointerCapture(ev.pointerId);
+    });
+
+    gridEl.addEventListener('pointermove',ev=>{
+      if(!selecting||!start) return;
+      const t=document.elementFromPoint(ev.clientX,ev.clientY)?.closest?.('.cell');
+      if(!t) return;
+      const x2=+t.dataset.x,y2=+t.dataset.y;
+      const cells=getLineCells(start.x,start.y,x2,y2);
+      if(!cells){clearTempSelection();return;}
+      highlightCells(cells);
+    });
+
+    gridEl.addEventListener('pointerup',ev=>{
+      if(!selecting||!start) return;
+      selecting=false;
+      const t=document.elementFromPoint(ev.clientX,ev.clientY)?.closest?.('.cell');
+      if(!t){clearTempSelection();start=null;return;}
+      const x2=+t.dataset.x,y2=+t.dataset.y;
+      const cells=getLineCells(start.x,start.y,x2,y2);
+      if(!cells){clearTempSelection();start=null;return;}
+
+      const word=cellsToWord(cells);
+      const f=WORDS.find(w=>w===word);
+
+      if(f&&!found.has(f)){
+        found.add(f);
+        markCellsFound(cells);
+        updateFoundCount();
+      }
+      clearTempSelection();
+      start=null;
+    });
+
+    document.getElementById('newBtn').addEventListener('click',generate);
+    document.getElementById('shuffleBtn').addEventListener('click',()=>{
+      const g=makeEmptyGrid(GRID_SIZE);
+      for(const p of placements)
+        for(let i=0;i<p.length;i++)
+          g[p.y+p.dy*i][p.x+p.dx*i]=p.word[i];
+      fillRandom(g); grid=g; renderGrid(); found.clear(); updateFoundCount();
+    });
+
+    restartBtn.addEventListener('click',generate);
+
+    function showEndScreen(){
+      const isMobile=/Mobi|Android/i.test(navigator.userAgent);
+      const img=isMobile?'FIM DE JOGO CELULAR.png':'FIM DE JOGO PC.png';
+      endImage.src=img;
+      endScreen.classList.add('show');
+      endScreen.setAttribute('aria-hidden','false');
+    }
+
+    function hideEndScreen(){
+      endScreen.classList.remove('show');
+      endScreen.setAttribute('aria-hidden','true');
+    }
+
+    function adaptSizes(){
+      const w=window.innerWidth;
+      const base=w<600?30:(w<900?36:42);
+      const cells=document.querySelectorAll('.cell');
+      cells.forEach(c=>{c.style.width=base+'px';c.style.height=base+'px';});
+      gridEl.style.gridTemplateColumns=`repeat(${GRID_SIZE}, ${base}px)`;
+    }
+    window.addEventListener('resize',adaptSizes);
+
+    // modo de fundo (imagem / branco / escuro)
+    let mode='imagem';
+    function updateMode(){
+      if(mode==='imagem'){
+        const isMobile=/Mobi|Android/i.test(navigator.userAgent);
+        const img=isMobile?'FUNDO CELULAR.jpg':'FUNDO PC.jpg';
+        document.body.style.backgroundImage=`url('${img}')`;
+        document.body.style.backgroundColor='';
+        document.body.style.color='#263238';
+      }else if(mode==='branco'){
+        document.body.style.backgroundColor='#ffffff';
+        document.body.style.backgroundImage='';
+        document.body.style.color='#263238';
+      }else{
+        document.body.style.backgroundColor='#121212';
+        document.body.style.backgroundImage='';
+        document.body.style.color='#e0e0e0';
+      }
+      modeBtn.textContent='Modo: '+(mode.charAt(0).toUpperCase()+mode.slice(1));
+    }
+    modeBtn.addEventListener('click',()=>{
+      mode=mode==='imagem'?'branco':mode==='branco'?'escuro':'imagem';
+      updateMode();
+    });
+
+    // inicia
+    generate();
+    setTimeout(()=>{adaptSizes();updateMode();},100);
+  </script>
+</body>
+</html>
